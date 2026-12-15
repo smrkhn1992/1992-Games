@@ -1,0 +1,8 @@
+# Keep the Gradle wrapper script runnable on macOS/Linux and the .bat on Windows
+gradlew      text eol=lf
+*.sh         text eol=lf
+*.bat        text eol=crlf
+*.ps1        text eol=crlf
+*.jar        binary
+*.png        binary
+*.apk        binary

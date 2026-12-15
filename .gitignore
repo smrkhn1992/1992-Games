@@ -1,0 +1,15 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+# Signing secrets — back these up privately, never share them
+keystore.properties
+*.jks
+
+# Built APKs go to GitHub Releases, not into the code
+release/
+build.log

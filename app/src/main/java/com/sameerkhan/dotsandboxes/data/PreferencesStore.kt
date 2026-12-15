@@ -1,0 +1,62 @@
+package com.sameerkhan.dotsandboxes.data
+
+import android.content.Context
+import com.sameerkhan.dotsandboxes.game.GameEngine
+
+/** Persists player profiles and settings between launches (all on-device, nothing leaves the phone). */
+class PreferencesStore(context: Context) {
+
+    private val prefs = context.applicationContext
+        .getSharedPreferences("dots_boxes_duo", Context.MODE_PRIVATE)
+
+    fun loadPlayers(): List<PlayerProfile> {
+        val used = mutableSetOf<Int>()
+        return DefaultPlayers.mapIndexed { i, d ->
+            val name = prefs.getString("p${i}_name", d.name)?.takeIf { it.isNotBlank() } ?: d.name
+            val initial = PlayerProfile.sanitizeInitial(prefs.getString("p${i}_initial", d.initial) ?: d.initial)
+                .ifEmpty { d.initial }
+            var color = prefs.getInt("p${i}_color", d.colorIndex).coerceIn(0, COLOR_COUNT - 1)
+            // Never let two players share a colour.
+            if (color in used) color = (0 until COLOR_COUNT).first { it !in used }
+            used += color
+            PlayerProfile(name, initial, color)
+        }
+    }
+
+    fun savePlayers(players: List<PlayerProfile>) {
+        val editor = prefs.edit()
+        players.forEachIndexed { i, p ->
+            editor.putString("p${i}_name", p.name)
+                .putString("p${i}_initial", p.initial)
+                .putInt("p${i}_color", p.colorIndex)
+        }
+        editor.apply()
+    }
+
+    fun loadSettings(): AppSettings {
+        val size = prefs.getInt("board_size", 4)
+        val count = prefs.getInt("player_count", GameEngine.MAX_PLAYERS)
+        return AppSettings(
+            soundEnabled = prefs.getBoolean("sound", true),
+            vibrationEnabled = prefs.getBoolean("vibration", true),
+            boardSize = if (size in GameEngine.SUPPORTED_SIZES) size else 4,
+            playerCount = count.coerceIn(GameEngine.MIN_PLAYERS, GameEngine.MAX_PLAYERS),
+            game = GameType.entries.firstOrNull { it.name == prefs.getString("game", null) } ?: GameType.DOTS_AND_BOXES,
+        )
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        prefs.edit()
+            .putBoolean("sound", settings.soundEnabled)
+            .putBoolean("vibration", settings.vibrationEnabled)
+            .putInt("board_size", settings.boardSize)
+            .putInt("player_count", settings.playerCount)
+            .putString("game", settings.game.name)
+            .apply()
+    }
+
+    companion object {
+        /** Must match the number of entries in ui.theme.PlayerColors. */
+        const val COLOR_COUNT = 8
+    }
+}
