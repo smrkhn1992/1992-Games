@@ -17,12 +17,13 @@ import com.sameerkhan.dotsandboxes.game.Edge
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.game.Move
 import com.sameerkhan.dotsandboxes.game.MoveResult
+import com.sameerkhan.dotsandboxes.game.Sos
 import com.sameerkhan.dotsandboxes.game.TicTacToe
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-enum class Screen { HOME, GAME, RESULT, TTT, TTT_RESULT }
+enum class Screen { HOME, GAME, RESULT, TTT, TTT_RESULT, SOS, SOS_RESULT }
 
 /**
  * Single source of truth for the app. Lives across configuration changes, so the game
@@ -88,6 +89,23 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     val tttCanContinue: Boolean get() = ttt.history.isNotEmpty() && !ttt.isOver
 
+    // ── SOS state ──
+    var sos by mutableStateOf(Sos.newGame(settings.sosSize, settings.playerCount))
+        private set
+
+    /** The letter the current player will write: 'S' or 'O'. */
+    var sosLetter by mutableStateOf('S')
+        private set
+
+    /** Increments on every letter placed; drives the pop-in and SOS strike animations. */
+    var sosSerial by mutableIntStateOf(0)
+        private set
+
+    /** SOS has its own turn timer, so a paused Dots & Boxes game keeps its times. */
+    val sosClock = TurnClock(Sos.MAX_PLAYERS)
+
+    val sosCanContinue: Boolean get() = sos.history.isNotEmpty() && !sos.isOver
+
     init {
         feedback.soundEnabled = settings.soundEnabled
         feedback.vibrationEnabled = settings.vibrationEnabled
@@ -104,6 +122,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectGame(type: GameType) = updateSettings(settings.copy(game = type))
+
+    fun selectSosSize(size: Int) {
+        if (size in Sos.SIZES) updateSettings(settings.copy(sosSize = size))
+    }
 
     fun updatePlayer(index: Int, profile: PlayerProfile) {
         if (index !in players.indices) return
@@ -203,6 +225,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             stopClock()
         } else if (screen == Screen.TTT && !ttt.isOver) {
             isPaused = true
+        } else if (screen == Screen.SOS && !sos.isOver) {
+            isPaused = true
+            sosClock.stop()
         }
     }
 
@@ -210,6 +235,58 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!isPaused) return
         isPaused = false
         if (screen == Screen.GAME) startClock()
+        if (screen == Screen.SOS && !sos.isOver) sosClock.start()
+    }
+
+    // ── SOS flow ───────────────────────────────────────────
+
+    fun startSos(
+        size: Int = settings.sosSize,
+        playerCount: Int = settings.playerCount,
+        startingPlayer: Int = 0,
+    ) {
+        cancelJobs()
+        if (size != settings.sosSize) selectSosSize(size)
+        sos = Sos.newGame(size, playerCount, startingPlayer.coerceIn(0, playerCount - 1))
+        sosLetter = 'S'
+        sosClock.reset()
+        sosClock.start()
+        isPaused = false
+        screen = Screen.SOS
+    }
+
+    /** Rematch with the same players and grid: the next seat opens this time. */
+    fun sosPlayAgain() = startSos(sos.size, sos.playerCount, (sos.startingPlayer + 1) % sos.playerCount)
+
+    fun continueSos() {
+        if (!sosCanContinue) return
+        isPaused = false
+        screen = Screen.SOS
+        sosClock.start()
+    }
+
+    fun selectSosLetter(letter: Char) {
+        if (letter == 'S' || letter == 'O') sosLetter = letter
+    }
+
+    fun onSosCellTapped(cell: Int) {
+        if (screen != Screen.SOS || isPaused || sos.isOver) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastAcceptedTapAt < TAP_DEBOUNCE_MS) return
+        val mover = sos.currentPlayer
+        val next = Sos.play(sos, cell, sosLetter) ?: return
+        lastAcceptedTapAt = now
+        sosClock.endTurn(mover, now, keepRunning = !next.isOver)
+        sos = next
+        sosSerial++
+        if (next.lastMove!!.lines.isNotEmpty()) feedback.boxCompleted() else feedback.lineDrawn(mover)
+        if (next.isOver) {
+            resultJob = viewModelScope.launch {
+                delay(RESULT_DELAY_MS + 200) // let the last SOS strike land first
+                screen = Screen.SOS_RESULT
+                feedback.victory()
+            }
+        }
     }
 
     // ── Tic-Tac-Toe flow ───────────────────────────────────
@@ -271,6 +348,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun goHome() {
         cancelJobs()
         stopClock()
+        sosClock.stop()
         isPaused = false
         screen = Screen.HOME
     }

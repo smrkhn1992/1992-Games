@@ -47,6 +47,7 @@ import com.sameerkhan.dotsandboxes.data.AppSettings
 import com.sameerkhan.dotsandboxes.data.GameType
 import com.sameerkhan.dotsandboxes.data.PlayerProfile
 import com.sameerkhan.dotsandboxes.game.GameEngine
+import com.sameerkhan.dotsandboxes.game.Sos
 import com.sameerkhan.dotsandboxes.ui.components.BrandFooter
 import com.sameerkhan.dotsandboxes.ui.components.GlassDialog
 import com.sameerkhan.dotsandboxes.ui.components.LogoMark
@@ -174,13 +175,22 @@ private fun ColorSwatch(color: Color, selected: Boolean, taken: Boolean, onClick
 @Composable
 fun RulesDialog(game: GameType = GameType.DOTS_AND_BOXES, onDismiss: () -> Unit) {
     val ttt = game == GameType.TIC_TAC_TOE
+    val sos = game == GameType.SOS
     GlassDialog(onDismiss) {
         LogoMark(Modifier.size(64.dp))
         Spacer(Modifier.height(10.dp))
         Text("HOW TO PLAY", style = MaterialTheme.typography.headlineSmall, color = Palette.TextPrimary)
         Text(game.title.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 3.sp), color = Palette.Gold)
         Spacer(Modifier.height(18.dp))
-        val rules = if (ttt) {
+        val rules = if (sos) {
+            listOf(
+                "2 to 4 players share a grid of empty squares.",
+                "On your turn choose S or O at the bottom, then tap any empty square to write it.",
+                "Spell S-O-S in a straight line — across, down or diagonally — to score 1 point. One letter can make several SOS at once.",
+                "Made an SOS? You play again straight away. Otherwise the turn passes to the next player.",
+                "When every square is filled, the most SOS wins. Players tied on the top score share the win.",
+            )
+        } else if (ttt) {
             listOf(
                 "Two players share a 3×3 grid. Player 1 plays X, Player 2 plays O.",
                 "Take turns tapping an empty square to place your mark.",
@@ -220,7 +230,9 @@ fun RulesDialog(game: GameType = GameType.DOTS_AND_BOXES, onDismiss: () -> Unit)
                 .padding(14.dp),
         ) {
             Text(
-                if (ttt) {
+                if (sos) {
+                    "Pro tip: don't write a letter that leaves S _ S or S O _ open — the next player will finish the SOS."
+                } else if (ttt) {
                     "Pro tip: the centre square is part of four winning lines — grab it when you can."
                 } else {
                     "Pro tip: avoid drawing the third side of a box — you hand it to your opponent."
@@ -231,7 +243,10 @@ fun RulesDialog(game: GameType = GameType.DOTS_AND_BOXES, onDismiss: () -> Unit)
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            if (ttt) {
+            if (sos) {
+                "Every letter is final — there is no undo. Each card shows SOS points, letters written and the last turn " +
+                    "time; total time per player appears at the end."
+            } else if (ttt) {
                 "Every mark is final — there is no undo. Use Pause, Sound and Exit at the bottom of the game screen."
             } else {
                 "Every line is final — there is no undo. Each player's lines are counted, and a timer shows how " +
@@ -339,6 +354,56 @@ fun BoardSizeSelector(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier
         }
         Text(
             "$label · ${selected * selected} boxes · ${2 * selected * (selected + 1)} lines",
+            style = MaterialTheme.typography.bodySmall,
+            color = Palette.TextSecondary,
+        )
+    }
+}
+
+@Composable
+fun SosSizeSelector(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Sos.SIZES.forEach { n ->
+                val isSelected = n == selected
+                val bg by animateColorAsState(
+                    if (isSelected) Palette.Violet.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.05f),
+                    label = "sizeBg",
+                )
+                val border by animateColorAsState(
+                    if (isSelected) Palette.Violet else Color.White.copy(alpha = 0.10f),
+                    label = "sizeBorder",
+                )
+                val shape = RoundedCornerShape(16.dp)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .clip(shape)
+                        .background(bg)
+                        .border(1.dp, border, shape)
+                        .clickable { onSelect(n) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "$n×$n",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSelected) Color.White else Palette.TextSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        val label = when (selected) {
+            5 -> "Quick"
+            6 -> "Classic"
+            7 -> "Long"
+            else -> "Epic"
+        }
+        Text(
+            "$label · ${selected * selected} squares to fill",
             style = MaterialTheme.typography.bodySmall,
             color = Palette.TextSecondary,
         )

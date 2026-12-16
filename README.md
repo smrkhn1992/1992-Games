@@ -1,8 +1,8 @@
 # 1992 Games — 1992 - By Sameer Khan
 
-Game design by **Sameer Khan** · Version **1.3.0** (build 7)
+Game design by **Sameer Khan** · Version **1.4.0** (build 8)
 
-A native Android game (Kotlin + Jetpack Compose + Material 3) with two local multiplayer games on one phone: **Dots & Boxes** (2–4 players) and **Tic-Tac-Toe / X & O** (2 players).
+A native Android game (Kotlin + Jetpack Compose + Material 3) with three local multiplayer games on one phone: **Dots & Boxes** (2–4 players), **Tic-Tac-Toe / X & O** (2 players) and **SOS** (2–4 players).
 Offline, no login, no ads, no internet permission.
 
 ---
@@ -14,11 +14,11 @@ under *Assets*, then follow the steps below to install it.
 
 ## 1. Install the APK on your phone
 
-The ready-made APK is in `release/1992Games-v1.3.0.apk` (about 1.1 MB, Android 8.0 or newer. Older versions were named `DotsAndBoxesDuo-v…apk`; the new one installs over them as an update).
+The ready-made APK is in `release/1992Games-v1.4.0.apk` (about 1.1 MB, Android 8.0 or newer. Older versions were named `DotsAndBoxesDuo-v…apk`; the new one installs over them as an update).
 
 **Option A — copy the file to the phone (easiest)**
 1. Send the APK to your phone: USB cable (copy it into *Download*), Google Drive, or by email/WhatsApp to yourself.
-2. On the phone, open **Files** (or **My Files**) → **Download** → tap `1992Games-v1.3.0.apk`.
+2. On the phone, open **Files** (or **My Files**) → **Download** → tap `1992Games-v1.4.0.apk`.
 3. Android will say the app (Files / Chrome / Drive) isn't allowed to install apps. Tap **Settings**, turn on
    **Allow from this source**, then go back.
 4. Tap **Install**. If Google Play Protect shows "Unrecognised app", choose **More details → Install anyway**
@@ -30,7 +30,7 @@ The ready-made APK is in `release/1992Games-v1.3.0.apk` (about 1.1 MB, Android 8
    turn on **USB debugging**.
 2. Connect the phone and run:
    ```powershell
-   D:\AndroidBuild\sdk\platform-tools\adb.exe install -r release\1992Games-v1.3.0.apk
+   D:\AndroidBuild\sdk\platform-tools\adb.exe install -r release\1992Games-v1.4.0.apk
    ```
 
 **Updating later:** install the newer APK over the old one; scores/settings are kept. This works only if it is
@@ -64,6 +64,13 @@ The Back button pauses the game; the timer stops while paused or when the app is
 - The winning row lights up gold, then the round screen shows the **match score** (wins for each player and draws).
   **Next round** keeps the score and lets the other player open; starting from the home screen begins a new match at 0–0.
 - Controls: **Pause**, **Sound**, **Exit** (the round is kept; continue it from the home screen).
+
+### SOS (third game)
+- Choose **SOS** under *Choose game*, pick **2P, 3P or 4P** and a grid: 5×5, 6×6, 7×7 or 8×8.
+- On your turn pick **S** or **O** at the bottom, then tap an empty square to write it.
+- Spell **S-O-S** in a straight line (across, down or diagonally) to score a point and **play again**. One letter can make several SOS.
+- When the grid is full, the most SOS wins. Each card shows SOS points, letters written and the last turn time;
+  the winner screen lists everyone's SOS, letters and total time. Pause · Sound · Exit work like the other games.
 
 ---
 
@@ -104,11 +111,11 @@ On this PC the toolchain lives in `D:\AndroidBuild` (JDK 17, Android SDK, Gradle
 ### Releasing an update (change the version every time)
 1. In `app/build.gradle.kts` raise **both** values:
    ```kotlin
-   val appVersionCode = 7        // always +1
-   val appVersionName = "1.3.0"  // what players see
+   val appVersionCode = 8        // always +1
+   val appVersionName = "1.4.0"  // what players see
    ```
 2. Add an entry at the top of `CHANGELOG.md`.
-3. Run `.\build-apk.ps1` → `release\1992Games-v1.3.0.apk`.
+3. Run `.\build-apk.ps1` → `release\1992Games-v1.4.0.apk`.
 
 The home screen, Settings → About and the winner screen show the version automatically.
 
@@ -122,6 +129,7 @@ app/src/main/java/com/sameerkhan/dotsandboxes/
 ├── GameViewModel.kt         App state (survives rotation), game flow, debounce, turn timers
 ├── game/
 │   ├── TicTacToe.kt         X & O rules: turns, three in a row, draw
+│   ├── Sos.kt               SOS rules: S/O placement, SOS detection, extra turn, winners
 │   ├── GameEngine.kt        Pure rules: moves, box detection, extra turn, 2–4 players, winners
 │   └── BoardGeometry.kt     Touch → nearest line (tested)
 ├── data/
@@ -134,7 +142,7 @@ app/src/main/java/com/sameerkhan/dotsandboxes/
     ├── theme/Theme.kt       Colours, player palette, typography, Material 3 theme
     ├── components/          Glass panels, buttons, avatars, brand footer, background, confetti, logo
     ├── home/                Home screen, player editor, rules, settings, board-size picker
-    ├── game/                Dots & Boxes and X & O screens, boards, score cards, pause overlay
+    ├── game/                Dots & Boxes, X & O and SOS screens, boards, score cards, pause overlay
     └── result/              Winner / draw screens (with the X & O match score)
 app/src/test/…               Unit tests for the rules and touch mapping
 ```

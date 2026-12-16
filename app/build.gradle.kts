@@ -11,8 +11,8 @@ plugins {
 //  versionCode must always increase (Android refuses downgrades),
 //  versionName is what players see on the home & settings screens.
 // ─────────────────────────────────────────────────────────────
-val appVersionCode = 7
-val appVersionName = "1.3.0"
+val appVersionCode = 8
+val appVersionName = "1.4.0"
 
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")

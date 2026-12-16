@@ -336,7 +336,7 @@ private fun PlayerScoreCard(profile: PlayerProfile, seat: Int, state: GameState,
 
 /** "⏱ LAST 0:12" — turns gold when the last move took 15 s or more, red from 30 s. */
 @Composable
-private fun LastTurnTime(ms: Long) {
+internal fun LastTurnTime(ms: Long) {
     val tint = when {
         ms >= SLOW_TURN_MS -> SlowRed
         ms >= STEADY_TURN_MS -> Palette.Gold
@@ -404,7 +404,7 @@ private fun TurnIndicator(state: GameState, players: List<PlayerProfile>, turnMs
 }
 
 @Composable
-private fun TimerChip(ms: Long, color: Color) {
+internal fun TimerChip(ms: Long, color: Color) {
     Row(
         Modifier
             .clip(CircleShape)
@@ -419,7 +419,7 @@ private fun TimerChip(ms: Long, color: Color) {
 }
 
 @Composable
-private fun PulsingDot(color: Color) {
+internal fun PulsingDot(color: Color) {
     val pulse by rememberInfiniteTransition(label = "dot").animateFloat(
         initialValue = 0.6f,
         targetValue = 1.4f,

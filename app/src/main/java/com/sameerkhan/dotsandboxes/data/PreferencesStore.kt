@@ -2,6 +2,7 @@ package com.sameerkhan.dotsandboxes.data
 
 import android.content.Context
 import com.sameerkhan.dotsandboxes.game.GameEngine
+import com.sameerkhan.dotsandboxes.game.Sos
 
 /** Persists player profiles and settings between launches (all on-device, nothing leaves the phone). */
 class PreferencesStore(context: Context) {
@@ -36,12 +37,14 @@ class PreferencesStore(context: Context) {
     fun loadSettings(): AppSettings {
         val size = prefs.getInt("board_size", 4)
         val count = prefs.getInt("player_count", GameEngine.MAX_PLAYERS)
+        val sosSize = prefs.getInt("sos_size", Sos.DEFAULT_SIZE)
         return AppSettings(
             soundEnabled = prefs.getBoolean("sound", true),
             vibrationEnabled = prefs.getBoolean("vibration", true),
             boardSize = if (size in GameEngine.SUPPORTED_SIZES) size else 4,
             playerCount = count.coerceIn(GameEngine.MIN_PLAYERS, GameEngine.MAX_PLAYERS),
             game = GameType.entries.firstOrNull { it.name == prefs.getString("game", null) } ?: GameType.DOTS_AND_BOXES,
+            sosSize = if (sosSize in Sos.SIZES) sosSize else Sos.DEFAULT_SIZE,
         )
     }
 
@@ -52,6 +55,7 @@ class PreferencesStore(context: Context) {
             .putInt("board_size", settings.boardSize)
             .putInt("player_count", settings.playerCount)
             .putString("game", settings.game.name)
+            .putInt("sos_size", settings.sosSize)
             .apply()
     }
 

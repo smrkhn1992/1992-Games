@@ -12,6 +12,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -85,6 +87,7 @@ fun HomeScreen(vm: GameViewModel) {
     val players = vm.players
     val gameType = vm.settings.game
     val isTtt = gameType == GameType.TIC_TAC_TOE
+    val isSos = gameType == GameType.SOS
     val count = if (isTtt) 2 else vm.settings.playerCount
 
     Box(Modifier.fillMaxSize()) {
@@ -122,6 +125,10 @@ fun HomeScreen(vm: GameViewModel) {
                                 withStyle(SpanStyle(color = Palette.ElectricBlue)) { append("X") }
                                 append(" & ")
                                 withStyle(SpanStyle(color = Palette.VibrantOrange)) { append("O") }
+                            } else if (type == GameType.SOS) {
+                                append("S")
+                                withStyle(SpanStyle(color = Palette.VibrantOrange)) { append("O") }
+                                append("S")
                             } else {
                                 append("DOTS ")
                                 withStyle(SpanStyle(color = Palette.VibrantOrange)) { append("&") }
@@ -148,9 +155,9 @@ fun HomeScreen(vm: GameViewModel) {
                 Spacer(Modifier.height(24.dp))
                 SectionLabel("Choose game", Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GameType.entries.forEach { type ->
-                        GameChoiceCard(type, type == gameType, { vm.selectGame(type) }, Modifier.weight(1f))
+                        GameChoiceCard(type, type == gameType, { vm.selectGame(type) }, Modifier.weight(1f).fillMaxHeight())
                     }
                 }
 
@@ -181,6 +188,11 @@ fun HomeScreen(vm: GameViewModel) {
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                } else if (isSos) {
+                    Spacer(Modifier.height(10.dp))
+                    SectionLabel("Grid size", Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    SosSizeSelector(vm.settings.sosSize, vm::selectSosSize)
                 } else {
                     Spacer(Modifier.height(10.dp))
                     SectionLabel("Board size", Modifier.fillMaxWidth())
@@ -189,14 +201,25 @@ fun HomeScreen(vm: GameViewModel) {
                 }
 
                 Spacer(Modifier.height(28.dp))
-                if (if (isTtt) vm.tttCanContinue else vm.canContinue) {
+                val canContinue = when {
+                    isTtt -> vm.tttCanContinue
+                    isSos -> vm.sosCanContinue
+                    else -> vm.canContinue
+                }
+                if (canContinue) {
                     SecondaryButton(
                         if (isTtt) {
                             "Continue X & O round"
+                        } else if (isSos) {
+                            "Continue ${vm.sos.size}×${vm.sos.size} · ${vm.sos.playerCount}P SOS"
                         } else {
                             "Continue ${vm.game.size}×${vm.game.size} · ${vm.game.playerCount}P game"
                         },
-                        if (isTtt) vm::continueTicTacToe else vm::continueGame,
+                        when {
+                            isTtt -> vm::continueTicTacToe
+                            isSos -> vm::continueSos
+                            else -> vm::continueGame
+                        },
                         Modifier.fillMaxWidth(),
                         icon = Icons.Filled.PlayArrow,
                         accent = Palette.VibrantOrange,
@@ -205,7 +228,13 @@ fun HomeScreen(vm: GameViewModel) {
                 }
                 PrimaryButton(
                     "Play game",
-                    onClick = { if (isTtt) vm.startTicTacToe() else vm.startNewGame() },
+                    onClick = {
+                        when {
+                            isTtt -> vm.startTicTacToe()
+                            isSos -> vm.startSos()
+                            else -> vm.startNewGame()
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     icon = Icons.Filled.PlayArrow,
                 )
@@ -248,14 +277,18 @@ fun HomeScreen(vm: GameViewModel) {
 
 @Composable
 private fun GameChoiceCard(type: GameType, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val accent = if (type == GameType.TIC_TAC_TOE) Palette.VibrantOrange else Palette.ElectricBlue
+    val accent = when (type) {
+        GameType.DOTS_AND_BOXES -> Palette.ElectricBlue
+        GameType.TIC_TAC_TOE -> Palette.VibrantOrange
+        GameType.SOS -> playerColor(2) // Neon Pink
+    }
     val emphasis by animateFloatAsState(if (selected) 1f else 0f, tween(300), label = "gameChoice")
     GlassPanel(
         modifier,
         cornerRadius = 20.dp,
         borderColor = lerp(Color.White.copy(alpha = 0.10f), accent, emphasis),
         fill = Brush.verticalGradient(listOf(accent.copy(alpha = 0.04f + 0.2f * emphasis), Color.White.copy(alpha = 0.02f))),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 12.dp),
         onClick = onClick,
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -266,25 +299,36 @@ private fun GameChoiceCard(type: GameType, selected: Boolean, onClick: () -> Uni
                     .background(accent.copy(alpha = 0.15f + 0.25f * emphasis)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    if (type == GameType.TIC_TAC_TOE) Icons.Filled.Tag else Icons.Filled.GridView,
-                    contentDescription = null,
-                    tint = if (selected) Color.White else accent,
-                )
+                if (type == GameType.SOS) {
+                    Text("S", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = if (selected) Color.White else accent)
+                } else {
+                    Icon(
+                        if (type == GameType.TIC_TAC_TOE) Icons.Filled.Tag else Icons.Filled.GridView,
+                        contentDescription = null,
+                        tint = if (selected) Color.White else accent,
+                    )
+                }
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 type.title.uppercase(),
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) Palette.TextPrimary else Palette.TextSecondary,
-                maxLines = 1,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
-                if (type == GameType.TIC_TAC_TOE) "X & O · three in a row" else "Claim the most boxes",
+                when (type) {
+                    GameType.DOTS_AND_BOXES -> "Claim boxes"
+                    GameType.TIC_TAC_TOE -> "3 in a row"
+                    GameType.SOS -> "Spell S-O-S"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = Palette.TextMuted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }

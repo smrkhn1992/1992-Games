@@ -13,3 +13,6 @@ keystore.properties
 # Built APKs go to GitHub Releases, not into the code
 release/
 build.log
+
+# LinkedIn post images (not part of the app)
+linkedin/

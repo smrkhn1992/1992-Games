@@ -10,6 +10,13 @@ Versioning: `MAJOR.MINOR.PATCH`
 - MINOR (1.**1**.0): new features
 - MAJOR (**2**.0.0): big redesigns
 
+## 1.4.0 (build 8) — 2026-12-16
+- New game: **SOS** for 2–4 players on a 5×5, 6×6, 7×7 or 8×8 grid.
+  - Pick S or O, tap a square; spelling S-O-S across, down or diagonally scores a point and gives another turn.
+  - Letters pop in, each SOS is struck through in the scorer's colour, and the cards show SOS points, letters and last turn time.
+  - Turn timer, total time per player and final standings on the winner screen; Pause · Sound · Exit; Continue from home.
+- The home screen now shows three game cards.
+
 ## 1.3.0 (build 7) — 2026-12-15
 - App renamed to **1992 Games** (launcher name, About screen, APK file `1992Games-v1.3.0.apk`). It still
   installs as an update over the old app; players and settings are kept.

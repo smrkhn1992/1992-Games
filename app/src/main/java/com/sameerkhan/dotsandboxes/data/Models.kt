@@ -2,6 +2,7 @@ package com.sameerkhan.dotsandboxes.data
 
 import com.sameerkhan.dotsandboxes.BuildConfig
 import com.sameerkhan.dotsandboxes.game.GameEngine
+import com.sameerkhan.dotsandboxes.game.Sos
 
 data class PlayerProfile(
     val name: String,
@@ -42,6 +43,7 @@ val DefaultPlayers = listOf(
 enum class GameType(val title: String) {
     DOTS_AND_BOXES("Dots & Boxes"),
     TIC_TAC_TOE("Tic-Tac-Toe"),
+    SOS("SOS"),
 }
 
 data class AppSettings(
@@ -50,6 +52,7 @@ data class AppSettings(
     val boardSize: Int = 4,
     val playerCount: Int = GameEngine.MAX_PLAYERS,
     val game: GameType = GameType.DOTS_AND_BOXES,
+    val sosSize: Int = Sos.DEFAULT_SIZE,
 )
 
 /** Brand & version information shown in the app. The version comes from app/build.gradle.kts. */

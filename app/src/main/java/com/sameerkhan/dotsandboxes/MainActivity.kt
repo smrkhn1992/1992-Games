@@ -22,9 +22,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerkhan.dotsandboxes.ui.game.GameScreen
+import com.sameerkhan.dotsandboxes.ui.game.SosScreen
 import com.sameerkhan.dotsandboxes.ui.game.TicTacToeScreen
 import com.sameerkhan.dotsandboxes.ui.home.HomeScreen
 import com.sameerkhan.dotsandboxes.ui.result.ResultScreen
+import com.sameerkhan.dotsandboxes.ui.result.SosResultScreen
 import com.sameerkhan.dotsandboxes.ui.result.TicTacToeResultScreen
 import com.sameerkhan.dotsandboxes.ui.theme.DotsTheme
 import com.sameerkhan.dotsandboxes.ui.theme.Palette
@@ -68,6 +70,8 @@ fun DotsApp(vm: GameViewModel) {
             Screen.RESULT -> ResultScreen(vm)
             Screen.TTT -> TicTacToeScreen(vm)
             Screen.TTT_RESULT -> TicTacToeResultScreen(vm)
+            Screen.SOS -> SosScreen(vm)
+            Screen.SOS_RESULT -> SosResultScreen(vm)
         }
     }
 }
