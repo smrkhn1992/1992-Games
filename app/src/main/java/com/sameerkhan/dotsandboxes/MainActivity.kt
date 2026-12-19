@@ -1,10 +1,10 @@
 package com.sameerkhan.dotsandboxes
 
-import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -17,7 +17,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,7 +39,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             DotsTheme {
-                DotsApp(viewModel())
+                DotsApp(viewModel(factory = GameViewModel.factory(application)))
             }
         }
     }
@@ -49,7 +48,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun DotsApp(vm: GameViewModel) {
     // Auto-pause when the app goes to the background — but not when the screen merely rotates.
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (activity?.isChangingConfigurations != true) vm.pause()
     }

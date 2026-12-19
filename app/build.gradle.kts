@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -11,8 +12,8 @@ plugins {
 //  versionCode must always increase (Android refuses downgrades),
 //  versionName is what players see on the home & settings screens.
 // ─────────────────────────────────────────────────────────────
-val appVersionCode = 8
-val appVersionName = "1.4.0"
+val appVersionCode = 9
+val appVersionName = "1.5.0"
 
 val keystoreProps = Properties().apply {
     val file = rootProject.file("keystore.properties")
@@ -21,12 +22,12 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "com.sameerkhan.dotsandboxes"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.sameerkhan.dotsandboxes"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
     }
@@ -50,16 +51,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Never fall back to the debug key: a debug-signed release can't update installed copies
+            // and Google Play rejects it. The check below stops the build instead.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
     buildFeatures {
         compose = true
@@ -69,8 +69,29 @@ android {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     }
     lint {
-        abortOnError = false
+        abortOnError = true
         checkReleaseBuilds = false
+    }
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+// Release builds (APK or Play bundle) must be signed with release-keystore.jks.
+gradle.taskGraph.whenReady {
+    val releasePackaging = allTasks.any { t ->
+        t.project == project && (t.name == "assembleRelease" || t.name == "bundleRelease" ||
+            t.name == "packageRelease" || t.name == "signReleaseBundle")
+    }
+    if (releasePackaging && android.signingConfigs.findByName("release") == null) {
+        throw GradleException(
+            "Release signing key not found. Put keystore.properties and release-keystore.jks in the " +
+                "project folder (see README) - release builds are never signed with the debug key.",
+        )
     }
 }
 
@@ -79,14 +100,14 @@ base {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
+    val composeBom = platform("androidx.compose:compose-bom:2026.05.00")
     implementation(composeBom)
 
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.2")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -98,4 +119,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

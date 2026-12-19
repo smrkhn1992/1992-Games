@@ -1,16 +1,17 @@
 package com.sameerkhan.dotsandboxes.data
 
 import android.content.Context
+import androidx.core.content.edit
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.game.Sos
 
 /** Persists player profiles and settings between launches (all on-device, nothing leaves the phone). */
-class PreferencesStore(context: Context) {
+class PreferencesStore(context: Context) : GameStore {
 
     private val prefs = context.applicationContext
         .getSharedPreferences("dots_boxes_duo", Context.MODE_PRIVATE)
 
-    fun loadPlayers(): List<PlayerProfile> {
+    override fun loadPlayers(): List<PlayerProfile> {
         val used = mutableSetOf<Int>()
         return DefaultPlayers.mapIndexed { i, d ->
             val name = prefs.getString("p${i}_name", d.name)?.takeIf { it.isNotBlank() } ?: d.name
@@ -24,17 +25,17 @@ class PreferencesStore(context: Context) {
         }
     }
 
-    fun savePlayers(players: List<PlayerProfile>) {
-        val editor = prefs.edit()
-        players.forEachIndexed { i, p ->
-            editor.putString("p${i}_name", p.name)
-                .putString("p${i}_initial", p.initial)
-                .putInt("p${i}_color", p.colorIndex)
+    override fun savePlayers(players: List<PlayerProfile>) {
+        prefs.edit {
+            players.forEachIndexed { i, p ->
+                putString("p${i}_name", p.name)
+                putString("p${i}_initial", p.initial)
+                putInt("p${i}_color", p.colorIndex)
+            }
         }
-        editor.apply()
     }
 
-    fun loadSettings(): AppSettings {
+    override fun loadSettings(): AppSettings {
         val size = prefs.getInt("board_size", 4)
         val count = prefs.getInt("player_count", GameEngine.MAX_PLAYERS)
         val sosSize = prefs.getInt("sos_size", Sos.DEFAULT_SIZE)
@@ -48,15 +49,23 @@ class PreferencesStore(context: Context) {
         )
     }
 
-    fun saveSettings(settings: AppSettings) {
-        prefs.edit()
-            .putBoolean("sound", settings.soundEnabled)
-            .putBoolean("vibration", settings.vibrationEnabled)
-            .putInt("board_size", settings.boardSize)
-            .putInt("player_count", settings.playerCount)
-            .putString("game", settings.game.name)
-            .putInt("sos_size", settings.sosSize)
-            .apply()
+    override fun saveSettings(settings: AppSettings) {
+        prefs.edit {
+            putBoolean("sound", settings.soundEnabled)
+            putBoolean("vibration", settings.vibrationEnabled)
+            putInt("board_size", settings.boardSize)
+            putInt("player_count", settings.playerCount)
+            putString("game", settings.game.name)
+            putInt("sos_size", settings.sosSize)
+        }
+    }
+
+    override fun loadGame(key: String): String? = prefs.getString("save_$key", null)
+
+    override fun saveGame(key: String, value: String?) {
+        prefs.edit {
+            if (value == null) remove("save_$key") else putString("save_$key", value)
+        }
     }
 
     companion object {

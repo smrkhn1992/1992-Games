@@ -6,10 +6,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.sameerkhan.dotsandboxes.audio.FeedbackManager
+import com.sameerkhan.dotsandboxes.audio.GameFeedback
 import com.sameerkhan.dotsandboxes.data.AppSettings
+import com.sameerkhan.dotsandboxes.data.GameStore
 import com.sameerkhan.dotsandboxes.data.GameType
 import com.sameerkhan.dotsandboxes.data.PlayerProfile
 import com.sameerkhan.dotsandboxes.data.PreferencesStore
@@ -17,6 +22,7 @@ import com.sameerkhan.dotsandboxes.game.Edge
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.game.Move
 import com.sameerkhan.dotsandboxes.game.MoveResult
+import com.sameerkhan.dotsandboxes.game.SavedGames
 import com.sameerkhan.dotsandboxes.game.Sos
 import com.sameerkhan.dotsandboxes.game.TicTacToe
 import kotlinx.coroutines.Job
@@ -26,13 +32,18 @@ import kotlinx.coroutines.launch
 enum class Screen { HOME, GAME, RESULT, TTT, TTT_RESULT, SOS, SOS_RESULT }
 
 /**
- * Single source of truth for the app. Lives across configuration changes, so the game
- * (and its timers) survive screen rotation untouched.
+ * Single source of truth for the app. Lives across configuration changes, so games and timers
+ * survive rotation untouched. Unfinished games are also saved to [store] after every move and
+ * when the app is paused, so they survive Android closing the app; they load back on start and
+ * show up as "Continue" on the home screen.
+ *
+ * [now] is a monotonic clock in milliseconds (injected so tests can control time).
  */
-class GameViewModel(application: Application) : AndroidViewModel(application) {
-
-    private val store = PreferencesStore(application)
-    private val feedback = FeedbackManager(application)
+class GameViewModel(
+    private val store: GameStore,
+    private val feedback: GameFeedback,
+    private val now: () -> Long = SystemClock::elapsedRealtime,
+) : ViewModel() {
 
     var screen by mutableStateOf(Screen.HOME)
         private set
@@ -42,9 +53,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var settings by mutableStateOf(store.loadSettings())
         private set
-    var game by mutableStateOf(GameEngine.newGame(settings.boardSize, settings.playerCount))
-        private set
     var isPaused by mutableStateOf(false)
+        private set
+
+    private var lastAcceptedTapAt: Long? = null
+    private var resultJob: Job? = null
+
+    // ── Dots & Boxes state ──
+    var game by mutableStateOf(
+        SavedGames.decodeDots(store.loadGame(SAVE_DOTS)) ?: GameEngine.newGame(settings.boardSize, settings.playerCount),
+    )
         private set
 
     /** Increments on every newly played move; drives the board's draw-in animations. */
@@ -55,26 +73,24 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     var animatedMove by mutableStateOf<Move?>(null)
         private set
 
-    /** Total thinking time per seat (ms) for the current game. */
-    var playerTimesMs by mutableStateOf(List(GameEngine.MAX_PLAYERS) { 0L })
-        private set
+    val dotsClock = TurnClock(GameEngine.MAX_PLAYERS, now).apply { restore(store.loadGame(SAVE_DOTS_CLOCK)) }
+
+    /** Total thinking time per seat (ms) for the current Dots & Boxes game. */
+    val playerTimesMs: List<Long> get() = dotsClock.totalsMs
 
     /** How long each seat took for its most recent line (ms); -1 = has not played yet. */
-    var lastTurnMs by mutableStateOf(List(GameEngine.MAX_PLAYERS) { -1L })
-        private set
+    val lastTurnMs: List<Long> get() = dotsClock.lastTurnMs
 
-    // Turn clock: time already counted for this turn + when it last started running (null = stopped).
-    private var turnAccumulatedMs = 0L
-    private var turnRunningSince: Long? = null
-
-    private var lastAcceptedTapAt = 0L
-    private var resultJob: Job? = null
+    /** Time the current player has spent on this turn so far. */
+    fun currentTurnMs(): Long = dotsClock.currentMs()
 
     /** True when a started, unfinished game can be continued from the home screen. */
     val canContinue: Boolean get() = game.history.isNotEmpty() && !game.isOver
 
     // ── Tic-Tac-Toe state ──
-    var ttt by mutableStateOf(TicTacToe.newGame())
+    private val savedTtt = SavedGames.decodeTicTacToe(store.loadGame(SAVE_TTT))
+
+    var ttt by mutableStateOf(savedTtt?.state ?: TicTacToe.newGame())
         private set
 
     /** Increments on every mark placed; drives the X / O draw-in animation. */
@@ -82,15 +98,17 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     /** Match score across rounds: wins for Player 1 (X) and Player 2 (O), plus draws. */
-    var tttWins by mutableStateOf(listOf(0, 0))
+    var tttWins by mutableStateOf(savedTtt?.wins ?: listOf(0, 0))
         private set
-    var tttDraws by mutableIntStateOf(0)
+    var tttDraws by mutableIntStateOf(savedTtt?.draws ?: 0)
         private set
 
     val tttCanContinue: Boolean get() = ttt.history.isNotEmpty() && !ttt.isOver
 
     // ── SOS state ──
-    var sos by mutableStateOf(Sos.newGame(settings.sosSize, settings.playerCount))
+    var sos by mutableStateOf(
+        SavedGames.decodeSos(store.loadGame(SAVE_SOS)) ?: Sos.newGame(settings.sosSize, settings.playerCount.coerceIn(Sos.MIN_PLAYERS, Sos.MAX_PLAYERS)),
+    )
         private set
 
     /** The letter the current player will write: 'S' or 'O'. */
@@ -102,7 +120,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         private set
 
     /** SOS has its own turn timer, so a paused Dots & Boxes game keeps its times. */
-    val sosClock = TurnClock(Sos.MAX_PLAYERS)
+    val sosClock = TurnClock(Sos.MAX_PLAYERS, now).apply { restore(store.loadGame(SAVE_SOS_CLOCK)) }
 
     val sosCanContinue: Boolean get() = sos.history.isNotEmpty() && !sos.isOver
 
@@ -154,7 +172,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         store.saveSettings(newSettings)
     }
 
-    // ── Game flow ──────────────────────────────────────────
+    /** Accepts a tap unless it comes within [TAP_DEBOUNCE_MS] of the last accepted one (double-tap guard). */
+    private fun acceptTap(): Boolean {
+        val t = now()
+        val last = lastAcceptedTapAt
+        if (last != null && t - last < TAP_DEBOUNCE_MS) return false
+        lastAcceptedTapAt = t
+        return true
+    }
+
+    // ── Dots & Boxes flow ──────────────────────────────────
 
     fun startNewGame(
         size: Int = settings.boardSize,
@@ -166,10 +193,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         game = GameEngine.newGame(size, playerCount, startingPlayer.coerceIn(0, playerCount - 1))
         animatedMove = null
         isPaused = false
-        playerTimesMs = List(GameEngine.MAX_PLAYERS) { 0L }
-        lastTurnMs = List(GameEngine.MAX_PLAYERS) { -1L }
-        turnAccumulatedMs = 0L
-        startClock()
+        dotsClock.reset()
+        dotsClock.start()
+        saveDots()
         screen = Screen.GAME
     }
 
@@ -181,28 +207,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!canContinue) return
         isPaused = false
         screen = Screen.GAME
-        startClock()
+        dotsClock.start()
     }
 
     fun onEdgeTapped(edge: Edge) {
         if (screen != Screen.GAME || isPaused || game.isOver) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastAcceptedTapAt < TAP_DEBOUNCE_MS) return // guards against accidental double taps
-
+        if (!GameEngine.isAvailable(game, edge)) return
+        if (!acceptTap()) return
         val result = GameEngine.play(game, edge) as? MoveResult.Applied ?: return
-        lastAcceptedTapAt = now
 
-        // Book this turn's time to the player who just drew, then restart the clock for the next turn.
         val mover = result.move.player
-        val spent = currentTurnMs(now)
-        playerTimesMs = playerTimesMs.toMutableList().also { it[mover] += spent }
-        lastTurnMs = lastTurnMs.toMutableList().also { it[mover] = spent }
-        turnAccumulatedMs = 0L
-        turnRunningSince = if (result.state.isOver) null else now
-
+        dotsClock.endTurn(mover, keepRunning = !result.state.isOver)
         game = result.state
         animatedMove = result.move
         moveSerial++
+        saveDots()
 
         if (result.move.completedBoxes.isNotEmpty()) feedback.boxCompleted() else feedback.lineDrawn(mover)
 
@@ -215,26 +234,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Time the current player has spent on this turn so far. */
-    fun currentTurnMs(now: Long = SystemClock.elapsedRealtime()): Long =
-        turnAccumulatedMs + (turnRunningSince?.let { now - it } ?: 0L)
+    // ── Pause / resume (shared) ────────────────────────────
 
     fun pause() {
-        if (screen == Screen.GAME && !game.isOver) {
-            isPaused = true
-            stopClock()
-        } else if (screen == Screen.TTT && !ttt.isOver) {
-            isPaused = true
-        } else if (screen == Screen.SOS && !sos.isOver) {
-            isPaused = true
-            sosClock.stop()
+        when {
+            screen == Screen.GAME && !game.isOver -> {
+                isPaused = true
+                dotsClock.stop()
+                saveDots()
+            }
+            screen == Screen.TTT && !ttt.isOver -> isPaused = true
+            screen == Screen.SOS && !sos.isOver -> {
+                isPaused = true
+                sosClock.stop()
+                saveSos()
+            }
         }
     }
 
     fun resume() {
         if (!isPaused) return
         isPaused = false
-        if (screen == Screen.GAME) startClock()
+        if (screen == Screen.GAME && !game.isOver) dotsClock.start()
         if (screen == Screen.SOS && !sos.isOver) sosClock.start()
     }
 
@@ -252,6 +273,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         sosClock.reset()
         sosClock.start()
         isPaused = false
+        saveSos()
         screen = Screen.SOS
     }
 
@@ -271,14 +293,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onSosCellTapped(cell: Int) {
         if (screen != Screen.SOS || isPaused || sos.isOver) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastAcceptedTapAt < TAP_DEBOUNCE_MS) return
+        if (cell !in 0 until sos.totalCells || sos.cells[cell] != null) return
+        if (!acceptTap()) return
         val mover = sos.currentPlayer
         val next = Sos.play(sos, cell, sosLetter) ?: return
-        lastAcceptedTapAt = now
-        sosClock.endTurn(mover, now, keepRunning = !next.isOver)
+        sosClock.endTurn(mover, keepRunning = !next.isOver)
         sos = next
         sosSerial++
+        saveSos()
         if (next.lastMove!!.lines.isNotEmpty()) feedback.boxCompleted() else feedback.lineDrawn(mover)
         if (next.isOver) {
             resultJob = viewModelScope.launch {
@@ -305,6 +327,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         cancelJobs()
         ttt = TicTacToe.newGame(startingPlayer)
         isPaused = false
+        saveTtt()
         screen = Screen.TTT
     }
 
@@ -316,11 +339,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onCellTapped(cell: Int) {
         if (screen != Screen.TTT || isPaused || ttt.isOver) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastAcceptedTapAt < TAP_DEBOUNCE_MS) return
+        if (cell !in 0 until TicTacToe.CELLS || ttt.cells[cell] != null) return
+        if (!acceptTap()) return
         val player = ttt.currentPlayer
         val next = TicTacToe.play(ttt, cell) ?: return
-        lastAcceptedTapAt = now
         ttt = next
         tttSerial++
         when {
@@ -331,6 +353,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             next.isDraw -> tttDraws++
             else -> feedback.lineDrawn(player)
         }
+        saveTtt()
         if (next.isOver) {
             resultJob = viewModelScope.launch {
                 delay(RESULT_DELAY_MS + 200) // let the winning line glow first
@@ -340,6 +363,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ── Shared ─────────────────────────────────────────────
+
     private fun cancelJobs() {
         resultJob?.cancel()
         resultJob = null
@@ -347,27 +372,49 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun goHome() {
         cancelJobs()
-        stopClock()
+        dotsClock.stop()
         sosClock.stop()
+        saveDots()
+        saveSos()
         isPaused = false
         screen = Screen.HOME
     }
 
-    private fun startClock() {
-        if (turnRunningSince == null && !game.isOver) turnRunningSince = SystemClock.elapsedRealtime()
+    // Saves keep only unfinished games; a finished or untouched game clears its slot.
+    private fun saveDots() {
+        val keep = game.history.isNotEmpty() && !game.isOver
+        store.saveGame(SAVE_DOTS, if (keep) SavedGames.encodeDots(game) else null)
+        store.saveGame(SAVE_DOTS_CLOCK, if (keep) dotsClock.encode() else null)
     }
 
-    private fun stopClock() {
-        turnRunningSince?.let { turnAccumulatedMs += SystemClock.elapsedRealtime() - it }
-        turnRunningSince = null
+    private fun saveSos() {
+        val keep = sos.history.isNotEmpty() && !sos.isOver
+        store.saveGame(SAVE_SOS, if (keep) SavedGames.encodeSos(sos) else null)
+        store.saveGame(SAVE_SOS_CLOCK, if (keep) sosClock.encode() else null)
+    }
+
+    // The match score is kept even between rounds, so Tic-Tac-Toe always saves.
+    private fun saveTtt() {
+        store.saveGame(SAVE_TTT, SavedGames.encodeTicTacToe(SavedGames.TicTacToeMatch(ttt, tttWins, tttDraws)))
     }
 
     override fun onCleared() {
         feedback.release()
     }
 
-    private companion object {
+    companion object {
         const val TAP_DEBOUNCE_MS = 140L
         const val RESULT_DELAY_MS = 1100L
+
+        const val SAVE_DOTS = "dots"
+        const val SAVE_DOTS_CLOCK = "dots_clock"
+        const val SAVE_TTT = "ttt"
+        const val SAVE_SOS = "sos"
+        const val SAVE_SOS_CLOCK = "sos_clock"
+
+        /** Builds the real ViewModel with on-device storage, sound and vibration. */
+        fun factory(application: Application): ViewModelProvider.Factory = viewModelFactory {
+            initializer { GameViewModel(PreferencesStore(application), FeedbackManager(application)) }
+        }
     }
 }

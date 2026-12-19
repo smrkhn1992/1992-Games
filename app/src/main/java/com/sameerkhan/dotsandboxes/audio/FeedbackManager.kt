@@ -12,12 +12,12 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
 /** Sound effects and vibration, each individually switchable from settings. */
-class FeedbackManager(context: Context) {
+class FeedbackManager(context: Context) : GameFeedback {
 
     private val appContext = context.applicationContext
 
-    @Volatile var soundEnabled = true
-    @Volatile var vibrationEnabled = true
+    @Volatile override var soundEnabled = true
+    @Volatile override var vibrationEnabled = true
 
     private val soundPool: SoundPool = SoundPool.Builder()
         .setMaxStreams(6)
@@ -54,17 +54,17 @@ class FeedbackManager(context: Context) {
     }
 
     /** Each seat's lines play at a slightly different pitch so players sound different. */
-    fun lineDrawn(player: Int) {
+    override fun lineDrawn(player: Int) {
         play(Sfx.LINE, rate = LINE_PITCH[player.coerceIn(0, LINE_PITCH.lastIndex)])
         vibrate(longArrayOf(0, 14), intArrayOf(0, 90))
     }
 
-    fun boxCompleted() {
+    override fun boxCompleted() {
         play(Sfx.BOX)
         vibrate(longArrayOf(0, 22, 50, 30), intArrayOf(0, 200, 0, 150))
     }
 
-    fun victory() {
+    override fun victory() {
         play(Sfx.WIN)
         vibrate(longArrayOf(0, 40, 70, 40, 70, 90), intArrayOf(0, 180, 0, 200, 0, 255))
     }
@@ -94,7 +94,7 @@ class FeedbackManager(context: Context) {
         }
     }
 
-    fun release() {
+    override fun release() {
         soundPool.release()
     }
 }

@@ -1,6 +1,6 @@
 # 1992 Games — 1992 - By Sameer Khan
 
-Game design by **Sameer Khan** · Version **1.4.0** (build 8)
+Game design by **Sameer Khan** · Version **1.5.0** (build 9)
 
 A native Android game (Kotlin + Jetpack Compose + Material 3) with three local multiplayer games on one phone: **Dots & Boxes** (2–4 players), **Tic-Tac-Toe / X & O** (2 players) and **SOS** (2–4 players).
 Offline, no login, no ads, no internet permission.
@@ -14,11 +14,11 @@ under *Assets*, then follow the steps below to install it.
 
 ## 1. Install the APK on your phone
 
-The ready-made APK is in `release/1992Games-v1.4.0.apk` (about 1.1 MB, Android 8.0 or newer. Older versions were named `DotsAndBoxesDuo-v…apk`; the new one installs over them as an update).
+The ready-made APK is in `release/1992Games-v1.5.0.apk` (about 1.1 MB, Android 8.0 or newer. Older versions were named `DotsAndBoxesDuo-v…apk`; the new one installs over them as an update).
 
 **Option A — copy the file to the phone (easiest)**
 1. Send the APK to your phone: USB cable (copy it into *Download*), Google Drive, or by email/WhatsApp to yourself.
-2. On the phone, open **Files** (or **My Files**) → **Download** → tap `1992Games-v1.4.0.apk`.
+2. On the phone, open **Files** (or **My Files**) → **Download** → tap `1992Games-v1.5.0.apk`.
 3. Android will say the app (Files / Chrome / Drive) isn't allowed to install apps. Tap **Settings**, turn on
    **Allow from this source**, then go back.
 4. Tap **Install**. If Google Play Protect shows "Unrecognised app", choose **More details → Install anyway**
@@ -30,7 +30,7 @@ The ready-made APK is in `release/1992Games-v1.4.0.apk` (about 1.1 MB, Android 8
    turn on **USB debugging**.
 2. Connect the phone and run:
    ```powershell
-   D:\AndroidBuild\sdk\platform-tools\adb.exe install -r release\1992Games-v1.4.0.apk
+   D:\AndroidBuild\sdk\platform-tools\adb.exe install -r release\1992Games-v1.5.0.apk
    ```
 
 **Updating later:** install the newer APK over the old one; scores/settings are kept. This works only if it is
@@ -111,15 +111,27 @@ On this PC the toolchain lives in `D:\AndroidBuild` (JDK 17, Android SDK, Gradle
 ### Releasing an update (change the version every time)
 1. In `app/build.gradle.kts` raise **both** values:
    ```kotlin
-   val appVersionCode = 8        // always +1
-   val appVersionName = "1.4.0"  // what players see
+   val appVersionCode = 9        // always +1
+   val appVersionName = "1.5.0"  // what players see
    ```
 2. Add an entry at the top of `CHANGELOG.md`.
-3. Run `.\build-apk.ps1` → `release\1992Games-v1.4.0.apk`.
+3. Run `.\build-apk.ps1` → `release\1992Games-v1.5.0.apk`.
 
 The home screen, Settings → About and the winner screen show the version automatically.
 
 ---
+
+## 3b. Google Play
+
+- `.\build-apk.ps1` makes both `release\1992Games-vX.Y.Z.apk` (to share directly) and
+  `release\1992Games-vX.Y.Z.aab` (the file Google Play wants).
+- Store text, images, form answers and the release checklist are in [`store-listing/`](store-listing/README.md).
+- Privacy policy: [`PRIVACY.md`](PRIVACY.md) — use its GitHub address as the Play privacy policy URL.
+- The release build refuses to run without `keystore.properties` + `release-keystore.jks`, so an update
+  is never signed with the wrong key. Keep both backed up privately; with Play App Signing the keystore
+  is your **upload key**.
+- GitHub runs the unit tests, lint and a debug build on every push (`.github/workflows/ci.yml`).
+  Signing never happens on GitHub.
 
 ## 4. Project structure
 
@@ -144,7 +156,7 @@ app/src/main/java/com/sameerkhan/dotsandboxes/
     ├── home/                Home screen, player editor, rules, settings, board-size picker
     ├── game/                Dots & Boxes, X & O and SOS screens, boards, score cards, pause overlay
     └── result/              Winner / draw screens (with the X & O match score)
-app/src/test/…               Unit tests for the rules and touch mapping
+app/src/test/…               Unit tests: rules, touch mapping, saved games, timers and the game flow (ViewModel)
 ```
 
 ### Reliability notes

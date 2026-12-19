@@ -10,6 +10,19 @@ Versioning: `MAJOR.MINOR.PATCH`
 - MINOR (1.**1**.0): new features
 - MAJOR (**2**.0.0): big redesigns
 
+## 1.5.0 (build 9) — 2026-12-19
+- **Games are saved.** An unfinished Dots & Boxes, SOS or X & O game (with its timers and match score)
+  is saved after every move, so it survives Android closing the app; tap Continue on the home screen.
+- **Exit game** button in Settings (asks first; unfinished games stay saved).
+- Targets **Android 16 (API 36)**, as Google Play requires. Build tools updated (Android Gradle Plugin 8.13,
+  Gradle 8.13, Kotlin 2.3, newer Compose/AndroidX libraries).
+- Release builds now **stop with an error** if the signing key is missing, instead of silently using a debug key.
+- `build-apk.ps1` also makes the **Play Store bundle (.aab)**.
+- Added a privacy policy (`PRIVACY.md`), Play listing text and images (`store-listing/`) and a GitHub
+  check that runs tests and lint on every push.
+- All three games now share one turn-timer implementation; 19 new tests (50 in total) cover the game
+  flow, timers and saved games.
+
 ## 1.4.0 (build 8) — 2026-12-16
 - New game: **SOS** for 2–4 players on a 5×5, 6×6, 7×7 or 8×8 grid.
   - Pick S or O, tap a square; spelling S-O-S across, down or diagonally scores a point and gives another turn.
