@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Vibration
@@ -49,6 +50,7 @@ import com.sameerkhan.dotsandboxes.data.PlayerProfile
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.game.Sos
 import com.sameerkhan.dotsandboxes.ui.components.BrandFooter
+import com.sameerkhan.dotsandboxes.ui.components.ConfirmDialog
 import com.sameerkhan.dotsandboxes.ui.components.GlassDialog
 import com.sameerkhan.dotsandboxes.ui.components.LogoMark
 import com.sameerkhan.dotsandboxes.ui.components.PlayerAvatar
@@ -267,7 +269,9 @@ fun SettingsDialog(
     onSoundChange: (Boolean) -> Unit,
     onVibrationChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
+    onExitApp: () -> Unit,
 ) {
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
     GlassDialog(onDismiss) {
         Text("SETTINGS", style = MaterialTheme.typography.headlineSmall, color = Palette.TextPrimary)
         Spacer(Modifier.height(16.dp))
@@ -290,6 +294,23 @@ fun SettingsDialog(
         BrandFooter()
         Spacer(Modifier.height(20.dp))
         PrimaryButton("Done", onDismiss, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        SecondaryButton(
+            "Exit game",
+            { confirmExit = true },
+            Modifier.fillMaxWidth(),
+            icon = Icons.AutoMirrored.Filled.ExitToApp,
+            accent = Color(0xFFFF5470),
+        )
+    }
+    if (confirmExit) {
+        ConfirmDialog(
+            title = "Exit 1992 Games?",
+            message = "The app closes completely. Unfinished games are saved — tap Continue next time.",
+            confirmText = "Exit",
+            onConfirm = onExitApp,
+            onDismiss = { confirmExit = false },
+        )
     }
 }
 

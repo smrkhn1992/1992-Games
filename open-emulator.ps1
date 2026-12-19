@@ -15,10 +15,22 @@ $emulator = "$sdk\emulator\emulator.exe"
 
 $running = (& $adb devices) -match 'emulator-\d+\s+device'
 if (-not $running) {
-    Write-Host 'Starting emulator (first boot takes ~30 s)...'
-    Start-Process $emulator -ArgumentList '-avd', 'DotsTest', '-gpu', 'auto', '-no-snapshot-save'
-    & $adb wait-for-device
-    do { Start-Sleep -Seconds 2; $booted = (& $adb shell getprop sys.boot_completed) -match '1' } until ($booted)
+    # Stop early with a clear message instead of waiting forever for a phone that does not exist.
+    if (-not ((& $emulator -list-avds) -contains 'DotsTest')) {
+        throw "The 'DotsTest' emulator is missing. Recreate it (see README, 'Emulator') and run this again."
+    }
+    Write-Host 'Starting emulator (first start ~2 min on this PC, later starts ~20 s from the saved snapshot)...'
+    # Quick Boot: the emulator saves its state on close, so the next start resumes instead of booting.
+    Start-Process $emulator -ArgumentList '-avd', 'DotsTest', '-gpu', 'auto', '-no-boot-anim', '-memory', '2048'
+    $deadline = (Get-Date).AddMinutes(6)
+    do {
+        Start-Sleep -Seconds 3
+        if ((Get-Date) -gt $deadline) { throw 'Emulator did not finish booting within 6 minutes. Close other apps (low RAM) and try again.' }
+        # adb complains until the emulator appears; that is expected, so don't treat it as an error here.
+        $ErrorActionPreference = 'Continue'
+        $booted = ((& $adb shell getprop sys.boot_completed 2>$null) -join '') -match '1'
+        $ErrorActionPreference = 'Stop'
+    } until ($booted)
     Write-Host 'Emulator ready.'
 } else {
     Write-Host 'Emulator already running.'

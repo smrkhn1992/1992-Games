@@ -1,5 +1,6 @@
 package com.sameerkhan.dotsandboxes.ui.home
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -84,6 +85,7 @@ fun HomeScreen(vm: GameViewModel) {
     var editing by rememberSaveable { mutableIntStateOf(-1) }
     var showRules by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    val activity = LocalActivity.current
     val players = vm.players
     val gameType = vm.settings.game
     val isTtt = gameType == GameType.TIC_TAC_TOE
@@ -271,6 +273,10 @@ fun HomeScreen(vm: GameViewModel) {
             onSoundChange = vm::setSoundEnabled,
             onVibrationChange = vm::setVibrationEnabled,
             onDismiss = { showSettings = false },
+            onExitApp = {
+                vm.goHome() // stops timers and saves unfinished games
+                activity?.finishAndRemoveTask() // closes the app and removes it from recent apps
+            },
         )
     }
 }
