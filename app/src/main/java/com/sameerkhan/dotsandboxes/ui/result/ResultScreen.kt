@@ -78,7 +78,7 @@ import com.sameerkhan.dotsandboxes.ui.theme.playerColor
 @Composable
 fun ResultScreen(vm: GameViewModel) {
     val state = vm.game
-    val players = vm.players.take(state.playerCount)
+    val players = vm.dotsPlayers.take(state.playerCount)
     val winners = state.winners.ifEmpty { listOf(state.ranking.first()) }
     val isTie = winners.size > 1
     val winnerColors = winners.map { playerColor(players[it].colorIndex) }

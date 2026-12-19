@@ -11,6 +11,9 @@ Versioning: `MAJOR.MINOR.PATCH`
 - MAJOR (**2**.0.0): big redesigns
 
 ## 1.5.0 (build 9) — 2026-12-19
+- **Play against the computer.** New "vs Computer" mode on the home screen for all three games:
+  you are Player 1, the computer plays Player 2. Three levels — Easy, Medium, Hard. Hard plays
+  Tic-Tac-Toe perfectly and uses the double-cross in Dots & Boxes. Computer games are saved too.
 - **Games are saved.** An unfinished Dots & Boxes, SOS or X & O game (with its timers and match score)
   is saved after every move, so it survives Android closing the app; tap Continue on the home screen.
 - **Exit game** button in Settings (asks first; unfinished games stay saved).

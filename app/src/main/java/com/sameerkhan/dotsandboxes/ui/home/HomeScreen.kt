@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Info
@@ -66,6 +67,8 @@ import androidx.compose.ui.unit.sp
 import com.sameerkhan.dotsandboxes.GameViewModel
 import com.sameerkhan.dotsandboxes.data.GameType
 import com.sameerkhan.dotsandboxes.data.PlayerProfile
+import com.sameerkhan.dotsandboxes.data.computerProfile
+import com.sameerkhan.dotsandboxes.game.CpuLevel
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.ui.components.AnimatedDotsBackground
 import com.sameerkhan.dotsandboxes.ui.components.BrandFooter
@@ -90,7 +93,8 @@ fun HomeScreen(vm: GameViewModel) {
     val gameType = vm.settings.game
     val isTtt = gameType == GameType.TIC_TAC_TOE
     val isSos = gameType == GameType.SOS
-    val count = if (isTtt) 2 else vm.settings.playerCount
+    val vsCpu = vm.settings.vsComputer
+    val count = if (isTtt || vsCpu) 2 else vm.settings.playerCount
 
     Box(Modifier.fillMaxSize()) {
         AnimatedDotsBackground()
@@ -164,27 +168,48 @@ fun HomeScreen(vm: GameViewModel) {
                 }
 
                 Spacer(Modifier.height(16.dp))
-                ModeCard(count)
+                ModeSelector(vsCpu, isTtt, vm::setVsComputer)
 
                 Spacer(Modifier.height(22.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SectionLabel(if (isTtt) "Players · X & O" else "Players", Modifier.weight(1f))
-                    if (!isTtt) PlayerCountSelector(count, vm::selectPlayerCount)
+                    SectionLabel(
+                        when {
+                            vsCpu -> "You vs computer"
+                            isTtt -> "Players · X & O"
+                            else -> "Players"
+                        },
+                        Modifier.weight(1f),
+                    )
+                    if (!isTtt && !vsCpu) PlayerCountSelector(count, vm::selectPlayerCount)
                 }
                 Spacer(Modifier.height(12.dp))
                 players.take(count).withIndex().chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { (i, profile) ->
-                            HomePlayerCard(i, profile, { editing = i }, Modifier.weight(1f))
+                            if (vsCpu && i == 1) {
+                                ComputerCard(computerProfile(profile.colorIndex), vm.settings.cpuLevel, Modifier.weight(1f))
+                            } else {
+                                HomePlayerCard(i, profile, { editing = i }, Modifier.weight(1f))
+                            }
                         }
                         if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(12.dp))
                 }
 
+                if (vsCpu) {
+                    SectionLabel("Computer level", Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(10.dp))
+                    CpuLevelSelector(vm.settings.cpuLevel, vm::selectCpuLevel)
+                    Spacer(Modifier.height(if (isTtt) 12.dp else 4.dp))
+                }
                 if (isTtt) {
                     Text(
-                        "Player 1 plays X · Player 2 plays O · get three in a row to win the round",
+                        if (vsCpu) {
+                            "You play X · the computer plays O · get three in a row to win the round"
+                        } else {
+                            "Player 1 plays X · Player 2 plays O · get three in a row to win the round"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = Palette.TextSecondary,
                         textAlign = TextAlign.Center,
@@ -211,11 +236,11 @@ fun HomeScreen(vm: GameViewModel) {
                 if (canContinue) {
                     SecondaryButton(
                         if (isTtt) {
-                            "Continue X & O round"
+                            if (vm.tttCpu != null) "Continue X & O vs computer" else "Continue X & O round"
                         } else if (isSos) {
-                            "Continue ${vm.sos.size}×${vm.sos.size} · ${vm.sos.playerCount}P SOS"
+                            "Continue ${vm.sos.size}×${vm.sos.size} SOS · " + if (vm.sosCpu != null) "vs computer" else "${vm.sos.playerCount}P"
                         } else {
-                            "Continue ${vm.game.size}×${vm.game.size} · ${vm.game.playerCount}P game"
+                            "Continue ${vm.game.size}×${vm.game.size} · " + if (vm.dotsCpu != null) "vs computer" else "${vm.game.playerCount}P game"
                         },
                         when {
                             isTtt -> vm::continueTicTacToe
@@ -374,36 +399,157 @@ private fun PlayerCountSelector(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/** Pass & play on one phone, or one player against the computer. */
 @Composable
-private fun ModeCard(count: Int) {
-    GlassPanel(Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+private fun ModeSelector(vsComputer: Boolean, isTtt: Boolean, onSelect: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ModeOption(
+            icon = Icons.Filled.Groups,
+            title = "Pass & play",
+            subtitle = if (isTtt) "2 players, one phone" else "2–4 players, one phone",
+            selected = !vsComputer,
+            onClick = { onSelect(false) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+        ModeOption(
+            icon = Icons.Filled.SmartToy,
+            title = "vs Computer",
+            subtitle = "Play solo",
+            selected = vsComputer,
+            onClick = { onSelect(true) },
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        )
+    }
+}
+
+@Composable
+private fun ModeOption(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val emphasis by animateFloatAsState(if (selected) 1f else 0f, tween(300), label = "mode")
+    val accent = Palette.ElectricBlue
+    GlassPanel(
+        modifier,
+        cornerRadius = 20.dp,
+        borderColor = lerp(Color.White.copy(alpha = 0.10f), accent, emphasis),
+        fill = Brush.verticalGradient(listOf(accent.copy(alpha = 0.04f + 0.18f * emphasis), Color.White.copy(alpha = 0.02f))),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+        onClick = onClick,
+    ) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier
-                    .size(46.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Palette.ElectricBlue, Palette.VibrantOrange))),
+                    .background(
+                        if (selected) {
+                            Brush.linearGradient(listOf(Palette.ElectricBlue, Palette.VibrantOrange))
+                        } else {
+                            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.08f)))
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Groups, contentDescription = null, tint = Palette.TextPrimary)
+                Icon(icon, contentDescription = null, tint = if (selected) Palette.TextPrimary else Palette.TextSecondary)
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text("LOCAL · $count PLAYERS", style = MaterialTheme.typography.labelLarge, color = Palette.TextPrimary)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "Pass & play on one device — fully offline",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Palette.TextSecondary,
-                )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                title.uppercase(),
+                style = MaterialTheme.typography.labelLarge,
+                color = if (selected) Palette.TextPrimary else Palette.TextSecondary,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Easy / Medium / Hard for the computer opponent. */
+@Composable
+private fun CpuLevelSelector(selected: CpuLevel, onSelect: (CpuLevel) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CpuLevel.entries.forEach { level ->
+            val isSelected = level == selected
+            val accent = when (level) {
+                CpuLevel.EASY -> playerColor(3) // Emerald
+                CpuLevel.MEDIUM -> Palette.Gold
+                CpuLevel.HARD -> playerColor(2) // Neon Pink
             }
+            val bg by animateColorAsState(if (isSelected) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f), label = "cpuBg")
+            val border by animateColorAsState(if (isSelected) accent else Color.White.copy(alpha = 0.10f), label = "cpuBorder")
+            val shape = RoundedCornerShape(16.dp)
             Box(
                 Modifier
-                    .clip(CircleShape)
-                    .background(Palette.ElectricBlue.copy(alpha = 0.18f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(shape)
+                    .background(bg)
+                    .border(1.dp, border, shape)
+                    .clickable { onSelect(level) },
+                contentAlignment = Alignment.Center,
             ) {
-                Text("ACTIVE", style = MaterialTheme.typography.labelSmall, color = Palette.ElectricBlue)
+                Text(
+                    level.title.uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) Palette.TextPrimary else Palette.TextSecondary,
+                )
+            }
+        }
+    }
+}
+
+/** Player 2's seat when the computer plays it: not editable. */
+@Composable
+private fun ComputerCard(profile: PlayerProfile, level: CpuLevel, modifier: Modifier = Modifier) {
+    val color = playerColor(profile.colorIndex)
+    GlassPanel(
+        modifier,
+        borderColor = color.copy(alpha = 0.45f),
+        fill = Brush.verticalGradient(listOf(color.copy(alpha = 0.16f), color.copy(alpha = 0.03f))),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PlayerAvatar(profile.initial, color, 40.dp, glow = 0.5f)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        profile.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Palette.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(Icons.Filled.SmartToy, contentDescription = null, tint = Palette.TextSecondary, modifier = Modifier.size(14.dp))
+                }
+                Text("PLAYER 2", style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+                Spacer(Modifier.height(3.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(color))
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        "${level.title} level",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

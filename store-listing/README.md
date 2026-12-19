@@ -15,7 +15,7 @@ Everything needed for the Play Console, ready to copy. Images are in this folder
 **App name (max 30):** `1992 Games`
 
 **Short description (max 80):**
-`Dots & Boxes, X & O and SOS — classic paper games for 2–4 players on one phone.`
+`Dots & Boxes, X & O and SOS — play friends on one phone or the computer solo.`
 
 **Full description:**
 ```
@@ -25,7 +25,7 @@ Remember playing these on the back page of a school notebook? 1992 Games brings 
 ● TIC-TAC-TOE (X & O) — 2 players. Three in a row wins the round, with a running match score.
 ● SOS — 2 to 4 players. Write S or O; spell S-O-S across, down or diagonally to score and play again.
 
-Made for playing together:
+Play solo against the computer — Easy, Medium or Hard — or together:
 • Up to 4 players on one device, each with their own name and colour
 • Turn timer and "last turn" time, so everyone sees who is slow
 • Pause, sound and vibration controls; leave and continue later

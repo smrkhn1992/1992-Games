@@ -92,7 +92,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun GameScreen(vm: GameViewModel) {
     val state = vm.game
-    val players = vm.players.take(state.playerCount)
+    val players = vm.dotsPlayers.take(state.playerCount)
 
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val requestExit: () -> Unit = {
@@ -264,10 +264,10 @@ private fun BoardFrame(vm: GameViewModel, activeColor: Color, modifier: Modifier
         ) {
             DotsBoard(
                 state = vm.game,
-                players = vm.players,
+                players = vm.dotsPlayers,
                 animatedMove = vm.animatedMove,
                 moveSerial = vm.moveSerial,
-                enabled = !vm.isPaused && !vm.game.isOver,
+                enabled = !vm.isPaused && !vm.game.isOver && !vm.dotsCpuTurn,
                 onEdgeTap = vm::onEdgeTapped,
                 modifier = Modifier.fillMaxSize(),
             )

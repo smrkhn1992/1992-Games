@@ -3,6 +3,7 @@
 Game design by **Sameer Khan** · Version **1.5.0** (build 9)
 
 A native Android game (Kotlin + Jetpack Compose + Material 3) with three local multiplayer games on one phone: **Dots & Boxes** (2–4 players), **Tic-Tac-Toe / X & O** (2 players) and **SOS** (2–4 players).
+Play pass & play with friends, or solo **vs Computer** (Easy, Medium or Hard).
 Offline, no login, no ads, no internet permission.
 
 ---

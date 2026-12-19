@@ -2,6 +2,7 @@ package com.sameerkhan.dotsandboxes.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.sameerkhan.dotsandboxes.game.CpuLevel
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.game.Sos
 
@@ -46,6 +47,8 @@ class PreferencesStore(context: Context) : GameStore {
             playerCount = count.coerceIn(GameEngine.MIN_PLAYERS, GameEngine.MAX_PLAYERS),
             game = GameType.entries.firstOrNull { it.name == prefs.getString("game", null) } ?: GameType.DOTS_AND_BOXES,
             sosSize = if (sosSize in Sos.SIZES) sosSize else Sos.DEFAULT_SIZE,
+            vsComputer = prefs.getBoolean("vs_computer", false),
+            cpuLevel = CpuLevel.entries.firstOrNull { it.name == prefs.getString("cpu_level", null) } ?: CpuLevel.MEDIUM,
         )
     }
 
@@ -57,6 +60,8 @@ class PreferencesStore(context: Context) : GameStore {
             putInt("player_count", settings.playerCount)
             putString("game", settings.game.name)
             putInt("sos_size", settings.sosSize)
+            putBoolean("vs_computer", settings.vsComputer)
+            putString("cpu_level", settings.cpuLevel.name)
         }
     }
 

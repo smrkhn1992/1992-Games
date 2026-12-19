@@ -97,7 +97,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun SosScreen(vm: GameViewModel) {
     val state = vm.sos
-    val players = vm.players.take(state.playerCount)
+    val players = vm.sosPlayers.take(state.playerCount)
 
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val requestExit: () -> Unit = {
@@ -152,7 +152,7 @@ fun SosScreen(vm: GameViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                     ) {
-                        LetterPicker(vm.sosLetter, activeColor, vm::selectSosLetter, enabled = !state.isOver, vertical = true)
+                        LetterPicker(vm.sosLetter, activeColor, vm::selectSosLetter, enabled = !state.isOver && !vm.sosCpuTurn, vertical = true)
                         GameControls(vm, requestExit, pauseEnabled = !state.isOver)
                     }
                 }
@@ -176,7 +176,7 @@ fun SosScreen(vm: GameViewModel) {
                         vm.sosLetter,
                         activeColor,
                         vm::selectSosLetter,
-                        enabled = !state.isOver,
+                        enabled = !state.isOver && !vm.sosCpuTurn,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )
                     Spacer(Modifier.height(12.dp))
@@ -406,7 +406,7 @@ private fun SosBoardFrame(vm: GameViewModel, players: List<PlayerProfile>, activ
                 state = vm.sos,
                 players = players,
                 serial = vm.sosSerial,
-                enabled = !vm.isPaused && !vm.sos.isOver,
+                enabled = !vm.isPaused && !vm.sos.isOver && !vm.sosCpuTurn,
                 onCellTap = vm::onSosCellTapped,
                 modifier = Modifier.fillMaxSize(),
             )

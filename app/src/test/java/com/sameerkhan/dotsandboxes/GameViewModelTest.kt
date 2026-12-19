@@ -5,6 +5,8 @@ import com.sameerkhan.dotsandboxes.data.AppSettings
 import com.sameerkhan.dotsandboxes.data.DefaultPlayers
 import com.sameerkhan.dotsandboxes.data.GameStore
 import com.sameerkhan.dotsandboxes.data.PlayerProfile
+import com.sameerkhan.dotsandboxes.game.ComputerPlayer
+import com.sameerkhan.dotsandboxes.game.CpuLevel
 import com.sameerkhan.dotsandboxes.game.Edge
 import com.sameerkhan.dotsandboxes.game.GameEngine
 import com.sameerkhan.dotsandboxes.game.Orientation
@@ -56,7 +58,7 @@ class GameViewModelTest {
     private val store = FakeStore()
     private val feedback = RecordingFeedback()
 
-    private fun newVm() = GameViewModel(store, feedback) { t }
+    private fun newVm() = GameViewModel(store, feedback, { t }, kotlin.random.Random(7))
     private fun h(r: Int, c: Int) = Edge(Orientation.HORIZONTAL, r, c)
     private fun v(r: Int, c: Int) = Edge(Orientation.VERTICAL, r, c)
 
@@ -244,5 +246,137 @@ class GameViewModelTest {
         assertTrue(reopened.sosCanContinue)
         assertEquals(vm.sos, reopened.sos)
         assertEquals(vm.sosClock.totalsMs, reopened.sosClock.totalsMs)
+    }
+
+    // ── vs Computer ──
+
+    private fun vsComputer(level: CpuLevel = CpuLevel.HARD) {
+        store.settings = store.settings.copy(vsComputer = true, cpuLevel = level, playerCount = 4)
+    }
+
+    @Test
+    fun theComputerAnswersAfterThinkingAndBlocksTapsMeanwhile() = runTest(dispatcher) {
+        vsComputer()
+        val vm = newVm()
+        vm.startNewGame()
+        assertEquals(2, vm.game.playerCount) // vs computer is always two seats
+        assertEquals("Computer", vm.dotsPlayers[1].name)
+        vm.tap(h(0, 0))
+        assertTrue(vm.dotsCpuTurn)
+        vm.tap(h(3, 2)) // the human may not move for the computer
+        assertEquals(1, vm.game.history.size)
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(2, vm.game.history.size)
+        assertEquals(ComputerPlayer.SEAT, vm.game.lastMove!!.player)
+        assertFalse(vm.dotsCpuTurn)
+    }
+
+    @Test
+    fun theComputerPlaysWholeGamesToTheEnd() = runTest(dispatcher) {
+        vsComputer(CpuLevel.MEDIUM)
+        val vm = newVm()
+        vm.startNewGame()
+        val rnd = kotlin.random.Random(3)
+        while (!vm.game.isOver) {
+            if (vm.dotsCpuTurn) {
+                advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+            } else {
+                val free = GameEngine.allEdges(vm.game.size).filter { GameEngine.isAvailable(vm.game, it) }
+                vm.tap(free.random(rnd))
+            }
+        }
+        advanceTimeBy(GameViewModel.RESULT_DELAY_MS + 1)
+        assertEquals(Screen.RESULT, vm.screen)
+    }
+
+    @Test
+    fun pausingStopsTheComputerAndResumingLetsItMove() = runTest(dispatcher) {
+        vsComputer()
+        val vm = newVm()
+        vm.startNewGame()
+        vm.tap(h(0, 0))
+        vm.pause()
+        advanceTimeBy(GameViewModel.CPU_THINK_MS * 3)
+        assertEquals(1, vm.game.history.size)
+        vm.resume()
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(2, vm.game.history.size)
+    }
+
+    @Test
+    fun goingHomeStopsTheComputer() = runTest(dispatcher) {
+        vsComputer()
+        val vm = newVm()
+        vm.startNewGame()
+        vm.tap(h(0, 0))
+        vm.goHome()
+        advanceTimeBy(GameViewModel.CPU_THINK_MS * 3)
+        assertEquals(1, vm.game.history.size)
+        vm.continueGame()
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(2, vm.game.history.size)
+    }
+
+    @Test
+    fun aComputerGameSurvivesTheAppBeingClosed() = runTest(dispatcher) {
+        vsComputer(CpuLevel.EASY)
+        val vm = newVm()
+        vm.startNewGame()
+        vm.tap(h(0, 0))
+        // Android closes the app before the computer moves.
+        val reopened = newVm()
+        assertEquals(CpuLevel.EASY, reopened.dotsCpu)
+        assertTrue(reopened.dotsCpuTurn)
+        reopened.continueGame()
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(2, reopened.game.history.size)
+    }
+
+    @Test
+    fun passAndPlayGamesHaveNoComputer() {
+        val vm = newVm()
+        vm.startNewGame()
+        assertNull(vm.dotsCpu)
+        vm.tap(h(0, 0))
+        assertFalse(vm.dotsCpuTurn)
+        vm.tap(h(0, 1))
+        assertEquals(2, vm.game.history.size)
+        assertEquals("Player 2", vm.dotsPlayers[1].name)
+    }
+
+    @Test
+    fun ticTacToeComputerOpensEveryOtherRound() = runTest(dispatcher) {
+        vsComputer()
+        val vm = newVm()
+        vm.startTicTacToe()
+        assertFalse(vm.tttCpuTurn) // you (X) open round 1
+        t += 1_000; vm.onCellTapped(4)
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(2, vm.ttt.history.size)
+        vm.tttPlayAgain() // the computer opens round 2
+        assertTrue(vm.tttCpuTurn)
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(1, vm.ttt.history.size)
+        assertEquals(CpuLevel.HARD, vm.tttCpu) // the level stays for the whole match
+    }
+
+    @Test
+    fun sosComputerWritesItsOwnLetters() = runTest(dispatcher) {
+        vsComputer()
+        val vm = newVm()
+        vm.startSos(size = 5)
+        assertEquals(2, vm.sos.playerCount)
+        t += 1_000; vm.onSosCellTapped(0) // S
+        advanceTimeBy(GameViewModel.CPU_THINK_MS + 1)
+        assertEquals(2, vm.sos.history.size)
+        assertEquals(ComputerPlayer.SEAT, vm.sos.history[1].player)
+        assertEquals('S', vm.sosLetter) // your letter choice is untouched
+        // Hard never leaves you an S-O-S to finish when it can avoid it.
+        assertTrue((0 until 25).filter { vm.sos.cells[it] == null }.all { c ->
+            listOf('S', 'O').all { l ->
+                val cells = vm.sos.cells.toMutableList().also { it[c] = l }
+                com.sameerkhan.dotsandboxes.game.Sos.findSos(cells, 5, c).isEmpty()
+            }
+        })
     }
 }

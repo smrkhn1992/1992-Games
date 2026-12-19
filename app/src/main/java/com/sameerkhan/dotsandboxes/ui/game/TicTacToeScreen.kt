@@ -93,7 +93,7 @@ internal fun tttRound(vm: GameViewModel): Int = vm.tttWins.sum() + vm.tttDraws +
 @Composable
 fun TicTacToeScreen(vm: GameViewModel) {
     val state = vm.ttt
-    val players = vm.players.take(2)
+    val players = vm.tttPlayers.take(2)
 
     var confirmExit by rememberSaveable { mutableStateOf(false) }
     val requestExit: () -> Unit = {
@@ -341,7 +341,7 @@ private fun TttBoardFrame(vm: GameViewModel, players: List<PlayerProfile>, activ
                 state = vm.ttt,
                 players = players,
                 serial = vm.tttSerial,
-                enabled = !vm.isPaused && !vm.ttt.isOver,
+                enabled = !vm.isPaused && !vm.ttt.isOver && !vm.tttCpuTurn,
                 onCellTap = vm::onCellTapped,
                 modifier = Modifier.fillMaxSize(),
             )

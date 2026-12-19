@@ -67,7 +67,7 @@ import com.sameerkhan.dotsandboxes.ui.theme.playerColor
 @Composable
 fun TicTacToeResultScreen(vm: GameViewModel) {
     val state = vm.ttt
-    val players = vm.players.take(2)
+    val players = vm.tttPlayers.take(2)
     val winner = state.winner
     val accent = winner?.let { playerColor(players[it].colorIndex) } ?: Palette.Gold
 
